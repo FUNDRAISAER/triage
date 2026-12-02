@@ -1,4 +1,4 @@
-# Ticket Triage API
+# Triage API
 
 Classifies customer messages by category and urgency using Claude,
 validates the output, and stores results in SQLite.
