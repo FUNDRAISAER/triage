@@ -1,17 +1,26 @@
 import json
 import anthropic
+import sqlite3
+
+DB_FILE = "triage_results.db"
 
 client = anthropic.Anthropic()
 
 SYSTEM_PROMPT = (
     "You are a triage assistant. You classify customer messages. "
     "Respond with ONLY valid JSON and no other text, in exactly this shape: "
-    '{"category": "billing|technical|account|other", '
+    '{"category": "billing|shipping|technical|account|other", '
     '"urgency": "low|medium|high", '
-    '"summary": "one sentence summarizing the message"}'
+    '"summary": "one sentence summarizing the message"} '
+    "Category definitions: "
+    "billing = charges, refunds, payments, invoices. "
+    "shipping = late, missing, or wrong items. "
+    "technical = app or website not working. "
+    "account = login, password, profile. "
+    "other = anything else, including general questions and sales inquiries."
 )
 
-ALLOWED_CATEGORIES = {"billing", "technical", "account", "other"}
+ALLOWED_CATEGORIES = {"billing", "shipping", "technical", "account", "other"}
 ALLOWED_URGENCY = {"low", "medium", "high"}
 
 def is_valid(result: dict) -> bool:
@@ -38,9 +47,35 @@ def triage(message: str, retries: int = 3) -> dict:
             continue
         if is_valid(result):
             return result
-    raise ValueError("Model never returned valid JSON")
+    raise ValueError("Model never returned valid JSiON")
 
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS TRIAGE_RESULTS (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message TEXT NOT NULL,
+            category TEXT NOT NULL,
+            urgency TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )"""
+    )
+    conn.commit()
+    conn.close()
+
+def save_to_db(message: str, result: dict) -> None:
+    conn = sqlite3.connect(DB_FILE)
+    conn.execute(
+        "INSERT INTO TRIAGE_RESULTS (message, category, urgency, summary) VALUES (?, ?, ?, ?)",
+        (message, result["category"], result["urgency"], result["summary"]),
+    )
+    conn.commit()
+    conn.close()
+    
 if __name__ == "__main__":
+    init_db()
     test_message = input("Enter the customer message: ")
     result = triage(test_message)
+    save_to_db(test_message, result)
     print(result)
