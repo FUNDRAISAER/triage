@@ -11,6 +11,18 @@ SYSTEM_PROMPT = (
     '"summary": "one sentence summarizing the message"}'
 )
 
+ALLOWED_CATEGORIES = {"billing", "technical", "account", "other"}
+ALLOWED_URGENCY = {"low", "medium", "high"}
+
+def is_valid(result: dict) -> bool:
+    return (
+        isinstance(result, dict)
+        and result.get("category") in ALLOWED_CATEGORIES
+        and result.get("urgency") in ALLOWED_URGENCY
+        and isinstance(result.get("summary"), str)
+        and len(result["summary"]) > 0
+    )
+
 def triage(message: str, retries: int = 3) -> dict:
     for attempt in range(retries):
         response = client.messages.create(
@@ -21,9 +33,11 @@ def triage(message: str, retries: int = 3) -> dict:
         )
         text = response.content[0].text.strip()
         try:
-            return json.loads(text)
+            result = json.loads(text)
         except json.JSONDecodeError:
             continue
+        if is_valid(result):
+            return result
     raise ValueError("Model never returned valid JSON")
 
 if __name__ == "__main__":
